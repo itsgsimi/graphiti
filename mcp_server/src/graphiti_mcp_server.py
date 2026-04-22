@@ -222,10 +222,30 @@ class GraphitiService:
                         database=db_config['database'],
                     )
 
+                    # Build cross-encoder if RERANKER_API_URL is set
+                    cross_encoder = None
+                    reranker_url = os.environ.get('RERANKER_API_URL')
+                    if reranker_url:
+                        reranker_model = os.environ.get('RERANKER_MODEL', 'bge-reranker-v2-m3')
+                        try:
+                            from llama_reranker_client import LlamaRerankerClient
+                            cross_encoder = LlamaRerankerClient(
+                                base_url=reranker_url, model=reranker_model
+                            )
+                            logger.info(
+                                'Using LlamaRerankerClient (%s at %s)',
+                                reranker_model, reranker_url,
+                            )
+                        except ImportError:
+                            logger.warning(
+                                'llama_reranker_client not found, falling back to default reranker'
+                            )
+
                     self.client = Graphiti(
                         graph_driver=falkor_driver,
                         llm_client=llm_client,
                         embedder=embedder_client,
+                        cross_encoder=cross_encoder,
                         max_coroutines=self.semaphore_limit,
                     )
                 else:
